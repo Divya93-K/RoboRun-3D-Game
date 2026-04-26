@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RoboRun 3D - Anti-Gravity</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050510;
+            --primary: #00f0ff;
+            --secondary: #ff003c;
+            --accent: #fcee0a;
+            --text: #ffffff;
+            --panel: rgba(5, 5, 16, 0.85);
+            --font-main: 'Rajdhani', sans-serif;
+            --font-display: 'Orbitron', sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-main);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* 3D Canvas */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UI Layer */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            transition: opacity 0.4s;
+            pointer-events: auto;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-family: var(--font-display);
+            font-size: 5rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            color: var(--text);
+            text-shadow: 0 0 10px var(--primary), 0 0 20px var(--primary);
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .subtitle {
+            font-size: 1.5rem;
+            color: var(--primary);
+            margin-bottom: 40px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 300px;
+        }
+
+        .btn {
+            background: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+            padding: 15px 30px;
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 rgba(0, 240, 255, 0.2);
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: var(--bg);
+            box-shadow: 0 0 20px var(--primary);
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 50%; height: 100%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: skewX(-25deg);
+            animation: shine 3s infinite;
+        }
+
+        @keyframes shine {
+            100% { left: 200%; }
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .hud-panel {
+            background: var(--panel);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 8px;
+            padding: 15px 25px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            min-width: 150px;
+        }
+
+        .hud-label {
+            font-size: 0.9rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .hud-value {
+            font-family: var(--font-display);
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+            text-shadow: 0 0 5px var(--primary);
+        }
+
+        #health-bar-container {
+            width: 200px;
+            height: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--secondary), #ff4d6d);
+            box-shadow: 0 0 10px var(--secondary);
+            transition: width 0.3s ease;
+        }
+
+        /* Rewards UI */
+        #rewards-panel {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            background: var(--panel);
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 0 15px rgba(252, 238, 10, 0.3);
+            display: flex;
+            flex-direction: column;
+            min-width: 200px;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .reward-header {
+            font-family: var(--font-display);
+            color: var(--accent);
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(252, 238, 10, 0.3);
+            padding-bottom: 5px;
+        }
+
+        .reward-list {
+            list-style: none;
+            font-size: 0.9rem;
+            color: #ccc;
+            max-height: 200px;
+            overflow-y: hidden;
+        }
+
+        .reward-item {
+            margin-bottom: 5px;
+            animation: slideRight 0.3s forwards;
+        }
+
+        .reward-points {
+            font-family: var(--font-display);
+            font-size: 2rem;
+            color: var(--accent);
+            margin-top: 10px;
+            text-align: center;
+            text-shadow: 0 0 5px var(--accent);
+        }
+
+        @keyframes slideRight {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Toasts */
+        #toast-container {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: var(--panel);
+            border-left: 4px solid var(--primary);
+            padding: 12px 24px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: white;
+            border-radius: 4px;
+            animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+
+        .toast.powerup { border-color: var(--accent); color: var(--accent); }
+        .toast.damage { border-color: var(--secondary); color: var(--secondary); }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Instructions */
+        .instructions-box {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--primary);
+            padding: 30px;
+            max-width: 600px;
+            text-align: left;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .instructions-box h2 {
+            font-family: var(--font-display);
+            color: var(--primary);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .controls-list {
+            list-style: none;
+            font-size: 1.2rem;
+            line-height: 2;
+        }
+
+        .key {
+            display: inline-block;
+            background: var(--text);
+            color: var(--bg);
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-family: var(--font-display);
+            font-weight: 700;
+            margin-right: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="hud-panel">
+                <div class="hud-label">Score / Distance</div>
+                <div class="hud-value" id="score-val">0</div>
+            </div>
+            <div class="hud-panel" style="align-items: flex-end;">
+                <div class="hud-label">Integrity</div>
+                <div class="hud-value" id="health-val" style="color: var(--secondary); text-shadow: 0 0 5px var(--secondary);">100%</div>
+                <div id="health-bar-container">
+                    <div id="health-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rewards Panel -->
+        <div id="rewards-panel" class="hidden">
+            <div class="reward-header">Achievements</div>
+            <ul class="reward-list" id="reward-list"></ul>
+            <div class="reward-points" id="reward-points-val">0 PTS</div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="screen">
+            <h1>RoboRun 3D</h1>
+            <div class="subtitle">Anti-Gravity Protocols: Online</div>
+            <div class="btn-group">
+                <button class="btn" onclick="startGame()">Start Simulation</button>
+                <button class="btn" onclick="showInstructions()">Instructions</button>
+            </div>
+        </div>
+
+        <!-- Instructions Screen -->
+        <div id="instructions-screen" class="screen hidden">
+            <div class="instructions-box">
+                <h2>Flight Manual</h2>
+                <ul class="controls-list">
+                    <li><span class="key">A</span> / <span class="key">D</span> or <span class="key">⬅</span> / <span class="key">➡</span> : Lateral Movement</li>
+                    <li><span class="key">SPACE</span> : Jump over obstacles</li>
+                    <li><span class="key">G</span> : Flip Gravity (Snap to next wall)</li>
+                </ul>
+                <p style="margin-top: 20px; color: #888;">Avoid red laser barriers. Collect cyan energy cubes for points and yellow spheres for health. The speed will constantly increase.</p>
+            </div>
+            <button class="btn" onclick="hideInstructions()">Back to Terminal</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="screen hidden">
+            <h1 style="color: var(--secondary); text-shadow: 0 0 10px var(--secondary);">System Failure</h1>
+            <div class="subtitle">Robot Destroyed</div>
+            
+            <div class="instructions-box" style="text-align: center;">
+                <h3 style="font-size: 1.5rem; color: #aaa; margin-bottom: 10px;">Final Score</h3>
+                <div id="final-score" style="font-family: var(--font-display); font-size: 4rem; color: var(--primary); margin-bottom: 20px;">0</div>
+            </div>
+
+            <button class="btn" onclick="restartGame()">Reboot System</button>
+        </div>
+
+        <!-- Toasts -->
+        <div id="toast-container"></div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- We will implement basic gravity camera instead of OrbitControls for gameplay -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <script>
+        // --- 1. GLOBALS & GAME STATE ---
+        let scene, camera, renderer;
+        let clock = new THREE.Clock();
+        
+        let gameState = {
+            active: false,
+            score: 0,
+            health: 100,
+            speed: 30, // Base tunnel speed
+            distance: 0,
+            gravityAngle: 0, // 0: Bottom, PI/2: Right, PI: Top, -PI/2: Left
+            lateralOffset: 0, // -6 to 6
+            targetLateralOffset: 0,
+            isJumping: false,
+            jumpVelocity: 0,
+            jumpHeight: 0,
+            powerupActive: false
+        };
+
+        const TUNNEL_RADIUS = 12;
+        const GRAVITY_STATES = [0, Math.PI/2, Math.PI, -Math.PI/2];
+        let currentGravityIndex = 0;
+
+        let globalStats = {
+            rewardPoints: 0,
+            completedTasks: new Set()
+        };
+
+        const TASKS = [
+            { id: 'first_jump', name: 'First Jump', condition: () => gameState.isJumping },
+            { id: 'survive_500', name: 'Survive 500m', condition: () => gameState.distance >= 500 },
+            { id: 'first_gravity', name: 'Gravity Master', condition: () => currentGravityIndex !== 0 },
+            { id: 'collect_data', name: 'Data Collector', condition: () => gameState.score >= 50 },
+            { id: 'speed_demon', name: 'Speed Demon', condition: () => gameState.speed >= 40 }
+        ];
+
+        // Arrays for tracking entities
+        let tunnelSegments = [];
+        let obstacles = [];
+        let collectibles = [];
+        let particles = [];
+
+        // Materials
+        let matRobotPrimary = new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.8, roughness: 0.2 });
+        let matRobotAccent = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00aacc, emissiveIntensity: 0.5 });
+        let matTunnel = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, wireframe: true, wireframeLinewidth: 2 });
+        let matObstacle = new THREE.MeshStandardMaterial({ color: 0xff003c, emissive: 0x880011, emissiveIntensity: 0.5, transparent: true, opacity: 0.9 });
+        let matCoin = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x0055ff, emissiveIntensity: 0.8 });
+        let matHealth = new THREE.MeshStandardMaterial({ color: 0xfcee0a, emissive: 0xaa9900, emissiveIntensity: 0.8 });
+
+        // Player Group
+        let playerGroup;
+        let pLegL, pLegR, pArmL, pArmR; // For animation
+
+        // DOM Elements
+        const uiHUD = document.getElementById('hud');
+        const uiStart = document.getElementById('start-screen');
+        const uiInstructions = document.getElementById('instructions-screen');
+        const uiGameOver = document.getElementById('game-over-screen');
+        const scoreVal = document.getElementById('score-val');
+        const healthVal = document.getElementById('health-val');
+        const healthBar = document.getElementById('health-bar');
+        const finalScore = document.getElementById('final-score');
+        const toastContainer = document.getElementById('toast-container');
+
+        // Input state
+        const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
+
+        // --- 2. INITIALIZATION ---
+        function init() {
+            // Setup Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020205);
+            scene.fog = new THREE.FogExp2(0x020205, 0.015);
+
+            // Setup Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+            
+            // Setup Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(0, 20, 10);
+            scene.add(dirLight);
+
+            // Add Player
+            createPlayer();
+
+            // Build Initial Tunnel
+            for (let i = 0; i < 10; i++) {
+                spawnTunnelSegment(i * 20);
+            }
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+
+            // Start Loop
+            requestAnimationFrame(animate);
+        }
+
+        function createPlayer() {
+            playerGroup = new THREE.Group();
+
+            // Body
+            const bodyGeo = new THREE.BoxGeometry(1.2, 1.8, 0.8);
+            const body = new THREE.Mesh(bodyGeo, matRobotPrimary);
+            body.position.y = 1.5;
+            playerGroup.add(body);
+
+            // Head
+            const headGeo = new THREE.SphereGeometry(0.6, 16, 16);
+            const head = new THREE.Mesh(headGeo, matRobotAccent);
+            head.position.y = 2.8;
+            playerGroup.add(head);
+
+            // Eye (visor)
+            const visorGeo = new THREE.BoxGeometry(0.8, 0.2, 0.4);
+            const visorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const visor = new THREE.Mesh(visorGeo, visorMat);
+            visor.position.set(0, 2.8, 0.5);
+            playerGroup.add(visor);
+
+            // Limbs
+            const limbGeo = new THREE.CylinderGeometry(0.2, 0.15, 1.2);
+            limbGeo.translate(0, -0.6, 0); // Pivot at top
+
+            pLegL = new THREE.Mesh(limbGeo, matRobotPrimary);
+            pLegL.position.set(-0.4, 0.8, 0);
+            playerGroup.add(pLegL);
+
+            pLegR = new THREE.Mesh(limbGeo, matRobotPrimary);
+            pLegR.position.set(0.4, 0.8, 0);
+            playerGroup.add(pLegR);
+
+            pArmL = new THREE.Mesh(limbGeo, matRobotPrimary);
+            pArmL.position.set(-0.8, 2.2, 0);
+            playerGroup.add(pArmL);
+
+            pArmR = new THREE.Mesh(limbGeo, matRobotPrimary);
+            pArmR.position.set(0.8, 2.2, 0);
+            playerGroup.add(pArmR);
+
+            // Player Light
+            const pLight = new THREE.PointLight(0x00f0ff, 1, 10);
+            pLight.position.set(0, 2, 0);
+            playerGroup.add(pLight);
+
+            scene.add(playerGroup);
+
+            // Initial positioning
+            updatePlayerPosition();
+        }
+
+        // --- 3. ENVIRONMENT GENERATION ---
+
+        function spawnTunnelSegment(zPos) {
+            // Octagonal tunnel segment
+            const geo = new THREE.CylinderGeometry(TUNNEL_RADIUS, TUNNEL_RADIUS, 20, 8, 1, true);
+            geo.rotateX(Math.PI / 2); // align with Z axis
+
+            // Alternate colors/materials for speed effect
+            const isGrid = Math.random() > 0.5;
+            const mat = new THREE.MeshStandardMaterial({
+                color: isGrid ? 0x050510 : 0x0a0a20,
+                wireframe: isGrid,
+                side: THREE.BackSide,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.z = -zPos;
+            scene.add(mesh);
+            tunnelSegments.push(mesh);
+
+            // Optionally spawn obstacles or collectibles on this segment
+            if (zPos > 40 && Math.random() > 0.3) {
+                spawnEntity(zPos);
+            }
+        }
+
+        function spawnEntity(zPos) {
+            // Pick a random surface (0, 1, 2, 3)
+            const surfaceIdx = Math.floor(Math.random() * 4);
+            const angle = GRAVITY_STATES[surfaceIdx];
+            
+            // Random lateral position (-6 to 6)
+            const lateral = (Math.random() - 0.5) * 12;
+
+            const isObstacle = Math.random() > 0.3;
+
+            if (isObstacle) {
+                // Generate a laser barrier or block
+                const obsGeo = new THREE.BoxGeometry(4, 2, 1);
+                const obs = new THREE.Mesh(obsGeo, matObstacle);
+                
+                // Position logic based on polar coordinates
+                obs.position.x = (TUNNEL_RADIUS - 1) * Math.sin(angle) + lateral * Math.cos(angle);
+                obs.position.y = -(TUNNEL_RADIUS - 1) * Math.cos(angle) + lateral * Math.sin(angle);
+                obs.position.z = -zPos;
+
+                // Rotate to match surface
+                obs.rotation.z = angle;
+
+                // Hitbox data
+                obs.userData = { type: 'obstacle', hit: false, angle: angle, lateral: lateral };
+                
+                scene.add(obs);
+                obstacles.push(obs);
+            } else {
+                // Generate Powerup / Coin
+                const isHealth = Math.random() > 0.8;
+                const colGeo = isHealth ? new THREE.IcosahedronGeometry(0.8) : new THREE.BoxGeometry(1, 1, 1);
+                const col = new THREE.Mesh(colGeo, isHealth ? matHealth : matCoin);
+                
+                col.position.x = (TUNNEL_RADIUS - 1.5) * Math.sin(angle) + lateral * Math.cos(angle);
+                col.position.y = -(TUNNEL_RADIUS - 1.5) * Math.cos(angle) + lateral * Math.sin(angle);
+                col.position.z = -zPos;
+
+                col.rotation.z = angle;
+
+                col.userData = { type: isHealth ? 'health' : 'coin', hit: false, angle: angle, lateral: lateral };
+                
+                scene.add(col);
+                collectibles.push(col);
+            }
+        }
+
+        function createExplosion(pos, color) {
+            for(let i=0; i<15; i++) {
+                const pGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+                const pMat = new THREE.MeshBasicMaterial({ color: color });
+                const p = new THREE.Mesh(pGeo, pMat);
+                p.position.copy(pos);
+                
+                // Random velocity
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 10,
+                    (Math.random() - 0.5) * 10,
+                    (Math.random() - 0.5) * 10
+                );
+
+                particles.push({ mesh: p, vel: vel, life: 1.0 });
+                scene.add(p);
+            }
+        }
+
+        // --- 4. GAME LOGIC & INPUT ---
+
+        function onKeyDown(e) {
+            if (!gameState.active) return;
+            
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.ArrowLeft = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.ArrowRight = true;
+            
+            if (e.code === 'Space' && !gameState.isJumping) {
+                gameState.isJumping = true;
+                gameState.jumpVelocity = 20; // Upward force
+            }
+
+            if (e.key === 'g' || e.key === 'G') {
+                switchGravity();
+            }
+        }
+
+        function onKeyUp(e) {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.ArrowLeft = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.ArrowRight = false;
+        }
+
+        function switchGravity() {
+            currentGravityIndex = (currentGravityIndex + 1) % 4;
+            const targetAngle = GRAVITY_STATES[currentGravityIndex];
+
+            // Create explosion effect at player
+            createExplosion(playerGroup.position, 0x00f0ff);
+
+            // Tween the gravity angle
+            new TWEEN.Tween(gameState)
+                .to({ gravityAngle: targetAngle }, 400)
+                .easing(TWEEN.Easing.Quadratic.Out)
+                .onUpdate(updatePlayerPosition)
+                .start();
+        }
+
+        function updatePlayerPosition() {
+            const angle = gameState.gravityAngle;
+            const lateral = gameState.lateralOffset;
+            const jump = gameState.jumpHeight;
+            
+            const r = TUNNEL_RADIUS - jump; // Subtract because player is inside
+
+            // Position based on polar coords relative to the tunnel surface
+            playerGroup.position.x = r * Math.sin(angle) + lateral * Math.cos(angle);
+            playerGroup.position.y = -r * Math.cos(angle) + lateral * Math.sin(angle);
+            playerGroup.position.z = 0; // Player stays at Z=0, world moves
+
+            // Rotate player to stand on surface
+            playerGroup.rotation.z = angle;
+
+            // Camera Follow
+            // Position camera behind and slightly above the player
+            const camDist = 15;
+            const camHeight = 5;
+            const camR = TUNNEL_RADIUS - camHeight;
+
+            camera.position.x = camR * Math.sin(angle) + lateral * Math.cos(angle);
+            camera.position.y = -camR * Math.cos(angle) + lateral * Math.sin(angle);
+            camera.position.z = camDist;
+
+            // Camera LookAt
+            const lookX = r * Math.sin(angle);
+            const lookY = -r * Math.cos(angle);
+            camera.lookAt(lookX, lookY, -20);
+            
+            // Camera Up vector matching gravity
+            camera.up.set(-Math.sin(angle), Math.cos(angle), 0);
+        }
+
+        function checkCollisions() {
+            // Very simple distance-based collision check
+            const hitRadius = 2.0;
+
+            // Obstacles
+            for (let i = 0; i < obstacles.length; i++) {
+                let obs = obstacles[i];
+                if (obs.userData.hit) continue;
+                
+                // Only check if they are near Z=0
+                if (Math.abs(obs.position.z) < 2.0) {
+                    // Check if player is on the same surface angle (roughly)
+                    const angDiff = Math.abs(obs.userData.angle - GRAVITY_STATES[currentGravityIndex]);
+                    if (angDiff < 0.1 || angDiff > Math.PI * 1.9) {
+                        // Check lateral distance
+                        const latDiff = Math.abs(obs.userData.lateral - gameState.lateralOffset);
+                        // Check vertical (jump) distance
+                        if (latDiff < 2.5 && gameState.jumpHeight < 2.0) {
+                            // Hit!
+                            obs.userData.hit = true;
+                            takeDamage(25);
+                            createExplosion(obs.position, 0xff003c);
+                            scene.remove(obs);
+                            obstacles.splice(i, 1);
+                            i--;
+                        }
+                    }
+                }
+            }
+
+            // Collectibles
+            for (let i = 0; i < collectibles.length; i++) {
+                let col = collectibles[i];
+                if (col.userData.hit) continue;
+
+                if (Math.abs(col.position.z) < 2.0) {
+                    const angDiff = Math.abs(col.userData.angle - GRAVITY_STATES[currentGravityIndex]);
+                    if (angDiff < 0.1 || angDiff > Math.PI * 1.9) {
+                        const latDiff = Math.abs(col.userData.lateral - gameState.lateralOffset);
+                        if (latDiff < 2.0 && gameState.jumpHeight < 2.5) {
+                            // Collect!
+                            col.userData.hit = true;
+                            if (col.userData.type === 'coin') {
+                                addScore(50);
+                                showToast("Data Fragment Recovered!", "powerup");
+                                createExplosion(col.position, 0x00f0ff);
+                            } else {
+                                heal(20);
+                                showToast("Integrity Restored!", "powerup");
+                                createExplosion(col.position, 0xfcee0a);
+                            }
+                            scene.remove(col);
+                            collectibles.splice(i, 1);
+                            i--;
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- 5. GAME FLOW & UI ---
+
+        function startGame() {
+            uiStart.classList.add('hidden');
+            uiHUD.classList.remove('hidden');
+            document.getElementById('rewards-panel').classList.remove('hidden');
+            
+            // Reset state
+            gameState.active = true;
+            gameState.score = 0;
+            gameState.health = 100;
+            gameState.distance = 0;
+            gameState.speed = 30;
+            gameState.lateralOffset = 0;
+            gameState.targetLateralOffset = 0;
+            gameState.gravityAngle = 0;
+            currentGravityIndex = 0;
+            
+            updateHUD();
+
+            // Clear old world
+            obstacles.forEach(o => scene.remove(o));
+            collectibles.forEach(c => scene.remove(c));
+            particles.forEach(p => scene.remove(p.mesh));
+            obstacles = [];
+            collectibles = [];
+            particles = [];
+            
+            updatePlayerPosition();
+            showToast("System Online. Anti-Gravity Engaged.", "powerup");
+        }
+
+        function gameOver() {
+            gameState.active = false;
+            uiHUD.classList.add('hidden');
+            document.getElementById('rewards-panel').classList.add('hidden');
+            uiGameOver.classList.remove('hidden');
+            finalScore.innerText = Math.floor(gameState.score);
+            createExplosion(playerGroup.position, 0xff003c);
+            playerGroup.visible = false;
+        }
+
+        function restartGame() {
+            uiGameOver.classList.add('hidden');
+            playerGroup.visible = true;
+            startGame();
+        }
+
+        function takeDamage(amount) {
+            gameState.health -= amount;
+            showToast(`Collision Detected! -${amount}% Integrity`, "damage");
+            // Flash screen red
+            document.body.style.boxShadow = "inset 0 0 100px red";
+            setTimeout(() => document.body.style.boxShadow = "none", 200);
+
+            if (gameState.health <= 0) {
+                gameState.health = 0;
+                gameOver();
+            }
+            updateHUD();
+        }
+
+        function heal(amount) {
+            gameState.health = Math.min(100, gameState.health + amount);
+            updateHUD();
+        }
+
+        function addScore(amount) {
+            gameState.score += amount;
+            updateHUD();
+        }
+
+        function updateHUD() {
+            scoreVal.innerText = Math.floor(gameState.score);
+            healthVal.innerText = `${Math.floor(gameState.health)}%`;
+            healthBar.style.width = `${gameState.health}%`;
+            
+            if(gameState.health < 30) {
+                healthBar.style.background = "linear-gradient(90deg, #ff0000, #ff4d6d)";
+                healthVal.style.color = "#ff0000";
+            } else {
+                healthBar.style.background = "linear-gradient(90deg, var(--secondary), #ff4d6d)";
+                healthVal.style.color = "var(--secondary)";
+            }
+        }
+
+        function showToast(msg, type = "") {
+            const el = document.createElement('div');
+            el.className = `toast ${type}`;
+            el.innerText = msg;
+            toastContainer.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(20px)';
+                el.style.transition = 'all 0.4s';
+                setTimeout(() => el.remove(), 400);
+            }, 3000);
+        }
+
+        function checkAchievements() {
+            if (!gameState.active) return;
+            TASKS.forEach(task => {
+                if (!globalStats.completedTasks.has(task.id) && task.condition()) {
+                    globalStats.completedTasks.add(task.id);
+                    globalStats.rewardPoints += 1;
+                    showToast(`Achievement Unlocked: ${task.name}`, "powerup");
+                    
+                    document.getElementById('reward-points-val').innerText = `${globalStats.rewardPoints} PTS`;
+                    const list = document.getElementById('reward-list');
+                    const li = document.createElement('li');
+                    li.className = 'reward-item';
+                    li.innerText = `🏆 ${task.name}`;
+                    list.appendChild(li);
+                }
+            });
+        }
+
+        function showInstructions() {
+            uiStart.classList.add('hidden');
+            uiInstructions.classList.remove('hidden');
+        }
+
+        function hideInstructions() {
+            uiInstructions.classList.add('hidden');
+            uiStart.classList.remove('hidden');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- 6. MAIN LOOP ---
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            TWEEN.update(time);
+
+            const dt = clock.getDelta();
+
+            if (gameState.active) {
+                // Update Score & Distance
+                gameState.distance += gameState.speed * dt;
+                gameState.score += gameState.speed * dt * 0.1;
+                
+                // Increase difficulty
+                gameState.speed += dt * 0.2; // Slowly speed up
+                
+                if (Math.floor(gameState.distance) % 50 === 0) updateHUD();
+
+                // Input Handling - Lateral Movement
+                const moveSpeed = 15;
+                if (keys.ArrowLeft) gameState.targetLateralOffset += moveSpeed * dt;
+                if (keys.ArrowRight) gameState.targetLateralOffset -= moveSpeed * dt;
+                
+                // Clamp lateral
+                gameState.targetLateralOffset = Math.max(-6, Math.min(6, gameState.targetLateralOffset));
+                
+                // Smooth lateral movement
+                gameState.lateralOffset += (gameState.targetLateralOffset - gameState.lateralOffset) * 10 * dt;
+
+                // Jump Physics
+                if (gameState.isJumping) {
+                    gameState.jumpHeight += gameState.jumpVelocity * dt;
+                    gameState.jumpVelocity -= 50 * dt; // Gravity pull (down relative to surface)
+                    
+                    if (gameState.jumpHeight <= 0) {
+                        gameState.jumpHeight = 0;
+                        gameState.isJumping = false;
+                        gameState.jumpVelocity = 0;
+                    }
+                }
+
+                updatePlayerPosition();
+
+                // Player Animation (Running)
+                if (!gameState.isJumping) {
+                    const runSpeed = gameState.speed * 0.2;
+                    pLegL.rotation.x = Math.sin(time * runSpeed) * 0.8;
+                    pLegR.rotation.x = Math.sin(time * runSpeed + Math.PI) * 0.8;
+                    pArmL.rotation.x = Math.sin(time * runSpeed + Math.PI) * 0.8;
+                    pArmR.rotation.x = Math.sin(time * runSpeed) * 0.8;
+                } else {
+                    pLegL.rotation.x = -0.2;
+                    pLegR.rotation.x = 0.5;
+                    pArmL.rotation.x = 0.8;
+                    pArmR.rotation.x = -0.8;
+                }
+
+                // Move Environment (Tunnel Segments)
+                const moveDist = gameState.speed * dt;
+                
+                tunnelSegments.forEach(seg => {
+                    seg.position.z += moveDist;
+                    seg.rotation.z += 0.005; // slight twist effect
+                });
+
+                // Recycle tunnel segments
+                if (tunnelSegments[0].position.z > 20) {
+                    const seg = tunnelSegments.shift();
+                    // place it at the end
+                    const lastSeg = tunnelSegments[tunnelSegments.length - 1];
+                    seg.position.z = lastSeg.position.z - 20;
+                    tunnelSegments.push(seg);
+                    
+                    // Spawn new entities on recycled segment
+                    if (Math.random() > 0.4) spawnEntity(-seg.position.z);
+                }
+
+                // Move and check Obstacles/Collectibles
+                obstacles.forEach(o => { o.position.z += moveDist; });
+                collectibles.forEach(c => { 
+                    c.position.z += moveDist; 
+                    c.rotation.x += 2 * dt;
+                    c.rotation.y += 2 * dt;
+                });
+
+                // Clean up passed entities
+                while(obstacles.length > 0 && obstacles[0].position.z > 5) {
+                    scene.remove(obstacles[0]);
+                    obstacles.shift();
+                }
+                while(collectibles.length > 0 && collectibles[0].position.z > 5) {
+                    scene.remove(collectibles[0]);
+                    collectibles.shift();
+                }
+
+                checkCollisions();
+                checkAchievements();
+            }
+
+            // Update Particles
+            for(let i=0; i<particles.length; i++) {
+                let p = particles[i];
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.mesh.scale.multiplyScalar(0.9);
+                p.life -= dt;
+                if(p.life <= 0 || p.mesh.scale.x < 0.01) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                    i--;
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // --- 7. BOOT ---
+        window.onload = init;
+
+    </script>
+</body>
+</html>
